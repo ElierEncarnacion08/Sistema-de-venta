@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elier Moreta - Sistema de Inventario Inteligente</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fa-solid fa-boxes-stacked brand-icon"></i>
+                <div class="brand-text">
+                    <h1>Elier Moreta</h1>
+                    <span>Pyme Solutions</span>
+                </div>
+            </div>
+            
+            <nav class="nav-menu">
+                <a href="#dashboard" class="nav-item active" onclick="switchSection('dashboard')">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#inventario" class="nav-item" onclick="switchSection('inventario')">
+                    <i class="fa-solid fa-warehouse"></i>
+                    <span>Inventario</span>
+                </a>
+                <a href="#pos" class="nav-item" onclick="switchSection('pos')">
+                    <i class="fa-solid fa-cash-register"></i>
+                    <span>Punto de Venta</span>
+                </a>
+                <a href="#reportes" class="nav-item" onclick="switchSection('reportes')">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>Reportes</span>
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <div class="theme-toggle" onclick="toggleTheme()">
+                    <i class="fa-solid fa-sun" id="theme-icon-light"></i>
+                    <i class="fa-solid fa-moon active" id="theme-icon-dark"></i>
+                    <span id="theme-text">Modo Oscuro</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Top Header -->
+            <header class="top-header">
+                <div class="header-title">
+                    <h2 id="section-title">Dashboard</h2>
+                    <p id="section-subtitle">Vista general de tu negocio en tiempo real</p>
+                </div>
+                
+                <div class="header-actions">
+                    <div class="business-selector">
+                        <label for="business-preset"><i class="fa-solid fa-sliders"></i> Plantilla:</label>
+                        <select id="business-preset" onchange="applyBusinessPreset()">
+                            <option value="all">Multiuso / Todos</option>
+                            <option value="colmado">Colmado / Abarrotes</option>
+                            <option value="ferreteria">Ferretería</option>
+                            <option value="ropa">Tienda de Ropa</option>
+                        </select>
+                    </div>
+                    
+                    <div class="user-profile">
+                        <div class="avatar">
+                            <i class="fa-solid fa-circle-user"></i>
+                        </div>
+                        <div class="user-info">
+                            <span class="user-name">Elier Moreta</span>
+                            <span class="user-role">Dueño de Negocio</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Alerts Banner Container -->
+            <div id="alerts-container"></div>
+
+            <!-- Dashboard Section -->
+            <section id="section-dashboard" class="content-section active">
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-icon blue"><i class="fa-solid fa-sack-dollar"></i></div>
+                        <div class="metric-info">
+                            <h3>Ventas de Hoy</h3>
+                            <p class="metric-value" id="stat-ventas-hoy">$0.00</p>
+                            <span class="metric-trend positive"><i class="fa-solid fa-circle-check"></i> Activo hoy</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-card">
+                        <div class="metric-icon purple"><i class="fa-solid fa-boxes-packing"></i></div>
+                        <div class="metric-info">
+                            <h3>Valor de Inventario</h3>
+                            <p class="metric-value" id="stat-valor-inv">$0.00</p>
+                            <span class="metric-desc" id="stat-valor-compra">Costo: $0.00</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-card">
+                        <div class="metric-icon green"><i class="fa-solid fa-tags"></i></div>
+                        <div class="metric-info">
+                            <h3>Total Productos</h3>
+                            <p class="metric-value" id="stat-total-prod">0</p>
+                            <span class="metric-desc" id="stat-total-cats">Categorías activas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-card alert-trigger" onclick="switchSection('inventario', 'low_stock')">
+                        <div class="metric-icon red"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                        <div class="metric-info">
+                            <h3>Stock Bajo / Agotado</h3>
+                            <p class="metric-value" id="stat-stock-bajo">0</p>
+                            <span class="metric-desc text-danger">Requiere reabastecer</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-details">
+                    <div class="chart-container card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-chart-line"></i> Ventas Recientes</h3>
+                            <span>Últimos 7 días</span>
+                        </div>
+                        <div class="chart-wrapper">
+                            <canvas id="chart-ventas-recientes"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="low-stock-table card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-circle-exclamation text-danger"></i> Productos Críticos</h3>
+                            <button class="btn btn-sm btn-outline-primary" onclick="switchSection('inventario', 'low_stock')">Ver Todo</button>
+                        </div>
+                        <div class="table-container scrollable-table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Producto</th>
+                                        <th>Stock Actual</th>
+                                        <th>Mínimo</th>
+                                        <th>Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dashboard-critical-products">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Inventory Section -->
+            <section id="section-inventario" class="content-section">
+                <div class="table-actions-bar">
+                    <div class="filters">
+                        <div class="search-input">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="inv-search" placeholder="Buscar por nombre o descripción..." oninput="loadInventoryData()">
+                        </div>
+                        <select id="inv-category-filter" onchange="loadInventoryData()">
+                            <option value="">Todas las categorías</option>
+                            <!-- Dynamic options -->
+                        </select>
+                        <div class="checkbox-filter">
+                            <input type="checkbox" id="inv-low-stock-filter" onchange="loadInventoryData()">
+                            <label for="inv-low-stock-filter">Solo stock bajo</label>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" onclick="openProductModal('add')">
+                        <i class="fa-solid fa-plus"></i> Agregar Producto
+                    </button>
+                </div>
+
+                <div class="table-container card">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Nombre / Categoría</th>
+                                <th>Precio Compra</th>
+                                <th>Precio Venta</th>
+                                <th>Margen</th>
+                                <th>Stock</th>
+                                <th>Mínimo</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-table-body">
+                            <!-- Dynamic rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Point of Sale (POS) Section -->
+            <section id="section-pos" class="content-section">
+                <div class="pos-layout">
+                    <!-- Left: Products Catalog -->
+                    <div class="pos-products-panel">
+                        <div class="pos-search-bar">
+                            <div class="search-input">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="pos-search" placeholder="Buscador rápido de productos..." oninput="loadPOSProducts()">
+                            </div>
+                            <select id="pos-category-filter" onchange="loadPOSProducts()">
+                                <option value="">Todas las categorías</option>
+                                <!-- Dynamic options -->
+                            </select>
+                        </div>
+                        
+                        <div class="pos-products-grid" id="pos-products-grid">
+                            <!-- Dynamic Product Cards -->
+                        </div>
+                    </div>
+                    
+                    <!-- Right: Shopping Cart -->
+                    <div class="pos-cart-panel card">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-cart-shopping"></i> Carrito de Compras</h3>
+                            <button class="btn-clear-cart" onclick="clearCart()"><i class="fa-solid fa-trash-can"></i> Vaciar</button>
+                        </div>
+                        
+                        <div class="cart-items scrollable" id="cart-items-container">
+                            <!-- Dynamic Cart Items -->
+                            <div class="empty-cart-message">
+                                <i class="fa-solid fa-cart-arrow-down"></i>
+                                <p>El carrito está vacío</p>
+                                <span>Haz clic en los productos para agregarlos</span>
+                            </div>
+                        </div>
+                        
+                        <div class="cart-checkout-details">
+                            <div class="checkout-summary">
+                                <div class="summary-line">
+                                    <span>Subtotal</span>
+                                    <span id="pos-summary-subtotal">$0.00</span>
+                                </div>
+                                <div class="summary-line total">
+                                    <span>Total a Pagar</span>
+                                    <span id="pos-summary-total">$0.00</span>
+                                </div>
+                            </div>
+                            
+                            <div class="payment-method">
+                                <label>Método de Pago:</label>
+                                <div class="payment-options">
+                                    <input type="radio" name="payment" id="pay-cash" value="Efectivo" checked>
+                                    <label for="pay-cash"><i class="fa-solid fa-money-bill-1-wave"></i> Efectivo</label>
+                                    
+                                    <input type="radio" name="payment" id="pay-card" value="Tarjeta">
+                                    <label for="pay-card"><i class="fa-solid fa-credit-card"></i> Tarjeta</label>
+                                    
+                                    <input type="radio" name="payment" id="pay-transfer" value="Transferencia">
+                                    <label for="pay-transfer"><i class="fa-solid fa-building-columns"></i> Transf.</label>
+                                </div>
+                            </div>
+                            
+                            <button class="btn btn-success btn-checkout" onclick="checkoutCart()">
+                                <i class="fa-solid fa-circle-check"></i> Registrar Venta
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Reports Section -->
+            <section id="section-reportes" class="content-section">
+                <div class="reports-summary-cards">
+                    <div class="report-summary-card">
+                        <span>Ingresos Acumulados</span>
+                        <h4 id="report-stat-total-ventas">$0.00</h4>
+                        <i class="fa-solid fa-coins bg-icon"></i>
+                    </div>
+                    <div class="report-summary-card">
+                        <span>Ganancia Acumulada</span>
+                        <h4 id="report-stat-total-ganancia">$0.00</h4>
+                        <i class="fa-solid fa-chart-line-up bg-icon"></i>
+                    </div>
+                    <div class="report-summary-card">
+                        <span>Margen de Ganancia Promedio</span>
+                        <h4 id="report-stat-margen">0%</h4>
+                        <i class="fa-solid fa-percent bg-icon"></i>
+                    </div>
+                </div>
+
+                <div class="reports-charts-grid">
+                    <div class="chart-card card">
+                        <h3><i class="fa-solid fa-chart-simple"></i> Productos Más Vendidos</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="chart-productos-top"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card card">
+                        <h3><i class="fa-solid fa-chart-pie"></i> Ventas por Categoría</h3>
+                        <div class="chart-wrapper">
+                            <canvas id="chart-categorias-ventas"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sales-history card">
+                    <div class="card-header">
+                        <h3><i class="fa-solid fa-clock-rotate-left"></i> Historial de Ventas</h3>
+                        <div class="date-filters">
+                            <input type="date" id="history-date-start" onchange="loadReportsData()">
+                            <span>a</span>
+                            <input type="date" id="history-date-end" onchange="loadReportsData()">
+                        </div>
+                    </div>
+                    <div class="table-container scrollable-table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID Venta</th>
+                                    <th>Fecha y Hora</th>
+                                    <th>Productos</th>
+                                    <th>Método Pago</th>
+                                    <th>Total</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sales-history-table-body">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Add/Edit Product Modal Dialog -->
+    <div class="modal-backdrop" id="product-modal">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <h3 id="product-modal-title">Agregar Nuevo Producto</h3>
+                <button class="btn-close-modal" onclick="closeProductModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="product-form" onsubmit="saveProduct(event)">
+                <input type="hidden" id="form-product-id">
+                
+                <div class="form-group">
+                    <label for="form-nombre">Nombre del Producto *</label>
+                    <input type="text" id="form-nombre" required placeholder="Ej. Martillo de bola, Camisa azul M, etc.">
+                </div>
+                
+                <div class="form-group">
+                    <label for="form-descripcion">Descripción</label>
+                    <textarea id="form-descripcion" rows="2" placeholder="Detalles o especificaciones del producto..."></textarea>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="form-categoria">Categoría *</label>
+                        <input type="text" id="form-categoria" list="categorias-list" required placeholder="Selecciona o escribe una">
+                        <datalist id="categorias-list">
+                            <!-- Dynamic datalist options from DB -->
+                        </datalist>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="form-stock">Stock Inicial *</label>
+                        <input type="number" id="form-stock" required min="0" value="0">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="form-precio-compra">Precio Compra ($) *</label>
+                        <input type="number" id="form-precio-compra" required min="0" step="0.01" value="0.00" oninput="calculateFormMargin()">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="form-precio-venta">Precio Venta ($) *</label>
+                        <input type="number" id="form-precio-venta" required min="0" step="0.01" value="0.00" oninput="calculateFormMargin()">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="form-stock-minimo">Stock Mínimo (Alerta) *</label>
+                        <input type="number" id="form-stock-minimo" required min="1" value="5">
+                    </div>
+                    <div class="form-group margin-preview">
+                        <label>Margen Estimado</label>
+                        <span id="form-margin-percent">0% ($0.00)</span>
+                    </div>
+                </div>
+                
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeProductModal()">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" id="btn-save-product">Guardar Producto</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Stock Adjustment Modal Dialog -->
+    <div class="modal-backdrop" id="stock-modal">
+        <div class="modal-dialog small">
+            <div class="modal-header">
+                <h3>Ajustar Stock de Inventario</h3>
+                <button class="btn-close-modal" onclick="closeStockModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="stock-form" onsubmit="saveStockAdjustment(event)">
+                <input type="hidden" id="stock-product-id">
+                
+                <div class="stock-product-info">
+                    <h4 id="stock-product-name">Nombre del Producto</h4>
+                    <p>Stock actual: <strong id="stock-product-current">0</strong> unidades</p>
+                </div>
+                
+                <div class="form-group">
+                    <label for="stock-adjustment-type">Tipo de Operación</label>
+                    <select id="stock-adjustment-type" onchange="updateStockSign()">
+                        <option value="add">Agregar (+ Recibir Mercancía)</option>
+                        <option value="subtract">Restar (- Desecho / Pérdida / Corrección)</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="stock-adjustment-quantity">Cantidad *</label>
+                    <div class="input-with-indicator">
+                        <span class="sign-indicator" id="stock-sign-indicator">+</span>
+                        <input type="number" id="stock-adjustment-quantity" required min="1" value="1" placeholder="Ej. 10">
+                    </div>
+                </div>
+                
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeStockModal()">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Aplicar Ajuste</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Toast notifications -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Core JS Logic -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
